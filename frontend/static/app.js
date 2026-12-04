@@ -384,7 +384,7 @@ function updateStatus() {
     } else {
         statusText.textContent = 'Not Authenticated';
         statusDot.classList.remove('active');
-        connectWebSocket(); // Connect as anonymous if needed
+        if (ws) { ws.close(); ws = null; } // Results channel requires a token
         chats = [];
         createChat(); // Blank chat for anonymous
     }
@@ -553,7 +553,10 @@ function connectWebSocket() {
         ws.close();
     }
 
-    const token = localStorage.getItem(TOKEN_KEY) || 'anonymous';
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!token) {
+        return; // The gateway closes unauthenticated sockets (code 1008)
+    }
     const wsUrl = `${GATEWAY_WS_URL}/ws/results/?token=${encodeURIComponent(token)}`;
     const maskedUrl = `${GATEWAY_WS_URL}/ws/results/?token=***`;
     logToTerminal(`Connecting WS: ${maskedUrl}`);

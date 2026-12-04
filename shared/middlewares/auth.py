@@ -23,13 +23,22 @@ class JWTSettingsProtocol(Protocol):
     JWT_PUBLIC_PATHS: list[str]
 
 
+ACCESS_TOKEN_TYPE = "access"
+
+
 def decode_jwt_token(token: str, settings: JWTSettingsProtocol) -> dict[str, object]:
+    """Decode and validate an access token.
+
+    Refresh tokens are signed with the same key, so the ``token_type`` claim is
+    checked explicitly: otherwise a long-lived refresh token would be accepted
+    as an access token.
+    """
     audience = settings.JWT_AUDIENCE
     issuer = settings.JWT_ISSUER
     leeway = float(settings.JWT_LEEWAY_SECONDS)
     options = None if audience else cast(Any, {"verify_aud": False})
 
-    return jwt.decode(
+    payload = jwt.decode(
         token,
         key=settings.JWT_SECRET_KEY,
         algorithms=[settings.JWT_ALGORITHM],
@@ -38,6 +47,9 @@ def decode_jwt_token(token: str, settings: JWTSettingsProtocol) -> dict[str, obj
         audience=audience,
         options=options,
     )
+    if payload.get("token_type") != ACCESS_TOKEN_TYPE:
+        raise jwt.InvalidTokenError("Not an access token")
+    return payload
 
 
 class JWTAuthMiddleware:

@@ -8,7 +8,7 @@ router = APIRouter()
 
 
 @router.websocket("/ws/results/")
-async def results_socket(websocket: WebSocket, token: str = Query("anonymous")) -> None:
+async def results_socket(websocket: WebSocket, token: str | None = Query(None)) -> None:
     settings = get_settings()
 
     user_id = await validate_jwt(token, settings, websocket)
@@ -33,18 +33,21 @@ async def results_socket(websocket: WebSocket, token: str = Query("anonymous")) 
         logger.exception("WebSocket error for user {}", user_id)
 
 
-async def validate_jwt(token: str, settings: JWTSettingsProtocol, websocket: WebSocket) -> str | None:
-    if token == "anonymous":
-        return "anonymous"
+async def validate_jwt(
+    token: str | None, settings: JWTSettingsProtocol, websocket: WebSocket
+) -> str | None:
+    """Return the user id for the results channel or close the socket (1008)."""
+    if not settings.JWT_ENABLED:
+        # Local development without auth: the token value is used as the user id.
+        return token or "anonymous"
 
-    if settings.JWT_ENABLED:
-        try:
-            payload = decode_jwt_token(token, settings)
-            return str(payload[settings.JWT_USER_ID_CLAIM])
-        except Exception as exc:
-            logger.warning("WebSocket JWT validation failed: {}", exc)
-            await websocket.accept()
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-            return None
-
-    return token
+    try:
+        if not token:
+            raise ValueError("Missing token")
+        payload = decode_jwt_token(token, settings)
+        return str(payload[settings.JWT_USER_ID_CLAIM])
+    except Exception as exc:
+        logger.warning("WebSocket JWT validation failed: {}", exc)
+        await websocket.accept()
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return None
