@@ -52,6 +52,21 @@ def decode_jwt_token(token: str, settings: JWTSettingsProtocol) -> dict[str, obj
     return payload
 
 
+def is_public_path(path: str, public_paths: list[str]) -> bool:
+    """Match a request path against the configured public paths.
+
+    "/" matches only the root itself; other entries match exactly or as a
+    prefix followed by "/" (e.g. "/docs" covers "/docs/oauth2-redirect").
+    A plain ``startswith`` check would make "/" match every route.
+    """
+    for public in public_paths:
+        if path == public:
+            return True
+        if public != "/" and path.startswith(public.rstrip("/") + "/"):
+            return True
+    return False
+
+
 class JWTAuthMiddleware:
     def __init__(self, app: ASGIApp, settings: JWTSettingsProtocol) -> None:
         self.app = app
@@ -75,7 +90,7 @@ class JWTAuthMiddleware:
 
         # 2. Path matching
         path = scope.get("path", "")
-        is_public = any(path.startswith(p) for p in self.settings.JWT_PUBLIC_PATHS)
+        is_public = is_public_path(path, self.settings.JWT_PUBLIC_PATHS)
 
         # 3. Extract and validate token
         token = self._get_bearer_token(scope)

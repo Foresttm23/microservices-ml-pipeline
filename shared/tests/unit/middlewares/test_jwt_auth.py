@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
 from shared.middlewares import JWTAuthMiddleware, decode_jwt_token
+from shared.middlewares.auth import is_public_path
 
 
 @dataclass
@@ -18,7 +19,7 @@ class JWTSettings:
     JWT_AUDIENCE: str | None = "test-audience"
     JWT_USER_ID_CLAIM: str = "sub"
     JWT_LEEWAY_SECONDS: int = 0
-    JWT_PUBLIC_PATHS: list[str] = field(default_factory=lambda: ["/public"])
+    JWT_PUBLIC_PATHS: list[str] = field(default_factory=lambda: ["/", "/public"])
 
 
 SETTINGS = JWTSettings()
@@ -115,3 +116,27 @@ def test_middleware_allows_public_path_without_token(client):
     response = client.get("/public")
     assert response.status_code == 200
     assert response.json() == {"user_id": "anonymous"}
+
+
+def test_root_public_path_does_not_open_other_routes(client):
+    """Regression: "/" in JWT_PUBLIC_PATHS used to make every route public."""
+    response = client.get("/private")
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/", True),
+        ("/docs", True),
+        ("/docs/oauth2-redirect", True),
+        ("/auth/login", True),
+        ("/chats", False),
+        ("/auth/me", False),
+        ("/docsx", False),
+        ("/pipelines/default/run", False),
+    ],
+)
+def test_is_public_path(path, expected):
+    public = ["/", "/docs", "/openapi.json", "/auth/login"]
+    assert is_public_path(path, public) is expected
