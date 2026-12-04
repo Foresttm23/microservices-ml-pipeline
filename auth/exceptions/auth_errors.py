@@ -36,7 +36,7 @@ class InvalidTokenClaims(AuthServiceError):
 AUTH_ERROR_MAP: dict[type[Exception], ErrorDefinition] = {
     EmailAlreadyRegistered: ErrorDefinition(
         code="auth_email_exists",
-        status_code=400,
+        status_code=409,
         detail="An account with this email already exists.",
     ),
     InvalidCredentials: ErrorDefinition(

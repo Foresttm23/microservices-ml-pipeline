@@ -185,6 +185,7 @@ function handleApiError(response, data) {
         401: "Session expired or unauthorized. Please login.",
         403: "You don't have permission to perform this action.",
         404: "The requested resource was not found.",
+        409: "An account with this email already exists.",
         422: "Validation error. Please check your email and password format.",
         429: "Too many requests. Please wait a moment before trying again.",
         500: "Internal server error. Our team is looking into it.",
